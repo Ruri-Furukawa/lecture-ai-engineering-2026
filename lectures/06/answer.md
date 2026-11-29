@@ -21,7 +21,17 @@
 
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
-- 取り組んだレベル：基礎 / 実装 / 発展
-- やったこと：
+- 取り組んだレベル：基礎
+- やったこと：app/mcp_server.py の TODO の下に `server.tool()(tools.get_lecture_summary)` を1行書き足し、get_lecture_summary を MCP のツールとして公開した。エージェント側（app/mcp_agent.py、app/mcp_servers.json）は変えていない。
 - 結果：
+  - `--list-tools` の一覧に glossary_get_lecture_summary が増えた
+  - 「第2回では何を学びますか？」と質問すると、次のように呼ばれた
+    - [tool call] glossary_get_lecture_summary({'lecture': 2})
+    - [tool return] で第2回の要点（ファインチューニングとLoRA）が返り、それをもとに、SFT・PEFT/LoRA・QLoRA・Colab での演習を挙げた回答になった
+    - [usage] 入力 5,942 tokens / 出力 268 tokens / モデル応答 2 回
+  - `uv run pytest -q`：〇 passed
 - 気づき・疑問：
+  - サーバー側に1行足しただけで、エージェントのコードや設定を変えずに新しいツールが使えた。エージェントは起動のたびにツール一覧をサーバーに問い合わせるので、サーバー側の変更がそのまま反映される。
+  - 「第2回」という質問から、モデルは search_glossary ではなく get_lecture_summary を選び、引数も lecture=2 と正しく決めた。ツールの説明文（docstring）と型ヒントだけを手がかりに選べていると感じた。
+  - 入力トークンが 5,942 と、演習の STEP 2（715）より多かった。fetch・aws のツールの説明文と、返ってきた要点の全文が入力に入るためだと思う。
+  - 疑問：ツールが増えると、説明文だけで毎回のトークンが増える。使うツールを質問ごとに絞る仕組みはあるのか。
