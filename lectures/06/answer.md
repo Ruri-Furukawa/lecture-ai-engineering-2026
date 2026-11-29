@@ -29,7 +29,7 @@
     - [tool call] glossary_get_lecture_summary({'lecture': 2})
     - [tool return] で第2回の要点（ファインチューニングとLoRA）が返り、それをもとに、SFT・PEFT/LoRA・QLoRA・Colab での演習を挙げた回答になった
     - [usage] 入力 5,942 tokens / 出力 268 tokens / モデル応答 2 回
-  - `uv run pytest -q`：〇 passed
+  - `uv run pytest -q`：〇 passed 21 passed in 4.68s
 - 気づき・疑問：
   - サーバー側に1行足しただけで、エージェントのコードや設定を変えずに新しいツールが使えた。エージェントは起動のたびにツール一覧をサーバーに問い合わせるので、サーバー側の変更がそのまま反映される。
   - 「第2回」という質問から、モデルは search_glossary ではなく get_lecture_summary を選び、引数も lecture=2 と正しく決めた。ツールの説明文（docstring）と型ヒントだけを手がかりに選べていると感じた。
