@@ -4,23 +4,72 @@
 
 <!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 3 の plan の最後の行：
+- STEP 3 の plan の最後の行： `Plan: 36 to add, 0 to change, 0 to destroy.`
 - STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
 
 ```text
+# aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<492378672592>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
+- STEP 4 の apply の最後の行：Apply complete! Resources: 36 added, 0 changed, 0 destroyed.
+- STEP 4 の `cloudfront_distribution_id`： "E86RW4DN6FZI"
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：　HTTP/2 401
 - STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
 
 ```text
-
+2026-12-12T14:22:44.834000+00:00 2026/12/12/[$LATEST]26cfa968514b4d22bea4997af4d41606 Using model: us.amazon.nova-lite-v1:0
+2026-12-12T14:22:45.547000+00:00 2026/12/12/[$LATEST]26cfa968514b4d22bea4997af4d41606 Bedrock response: {"output": {"message": {"content": [{"text": "こんにちは！今日はどんなお手伝いが必要ですか？質問があればなんでも聞いてくださいね。楽しい時間を過ごしましょう！"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 2, "outputTokens": 30, "totalTokens": 32, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-12T14:22:45.553000+00:00 2026/12/12/[$LATEST]26cfa968514b4d22bea4997af4d41606 REPORT RequestId: ccd810f1-e33e-4800-8e28-7866379ff791 Duration: 2586.38 ms     Billed Duration: 2941 ms        Memory Size: 128 MB    Max Memory Used: 90 MB  Init Duration: 354.60 ms
 ```
 
 - 気づき・疑問：
+- ログイン前の API 呼び出しについて: ログインせずに API を呼ぶと 401 が返った。一方、Lambda のログにはその呼び出しの記録がない。API Gateway の段階で弾かれ、Lambda まで届いていないことがわかった。
 
 ## 宿題
 
@@ -29,8 +78,32 @@
 - どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - 動作：2026-12-12 14:22（UTC）に画面から「こんにちは」と送り、回答が返ることを確認した。Lambda のログでは、モデルは `us.amazon.nova-lite-v1:0`、トークン数は入力 2・出力 30（合計 32）、実行時間は 2586ms（課金対象は 2941ms。初回起動 354ms を含む）、メモリは 128MB のうち 90MB を使っていた。
+  - 公開範囲：
+    - 画面（CloudFront の URL）：URL を知っていれば誰でも開ける。ただし、ログインできるのは `allowed_emails` に書いたアドレスだけ。
+    - サインアップ：画面に Create Account がないため、できない。
+    - API：ログインせずに呼ぶと、API Gateway が Cognito のトークンを確かめて `HTTP/2 401`（Unauthorized）を返す。このとき Lambda は呼ばれない（ログにも出ない）。
+    - ログインしないとできないこと：チャットの送信と、回答の取得。
+  - 構成（`terraform state list` で確認）：
+    - 画面の配信：`aws_cloudfront_distribution.website`
+    - 画面ファイルの保存：`aws_s3_bucket.website`（一般公開は `aws_s3_bucket_public_access_block.website` でブロック）
+    - 利用者の認証：`aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed[0]`
+    - API の入口：`aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_stage.prod`（トークンの確認は `aws_api_gateway_authorizer.cognito`）
+    - アプリの処理：`aws_lambda_function.chat`
+    - 回答の生成（Bedrock の呼び出し権限）：`aws_iam_role.chat_lambda`、`aws_iam_role_policy.chat_lambda_bedrock`
+    - ログ：`aws_cloudwatch_log_group.chat_lambda`
+  - 月額試算：
+    - 前提：利用者 100 人 × 1 日 10 回 × 20 日 = 月 20,000 回。単価は Nova Lite（us-east-1、オンデマンド）で、100 万トークンあたり入力 $<0.06>・出力 $<0.24>（料金ページで <確認した日> に確認）。
+    - ① ログの実測（入力 2・出力 30）の場合：20,000 ×（2 × 0.06 + 30 × 0.24）÷ 1,000,000 ≒ **$0.15／月**
+    - ② 現実的な仮定（入力 500・出力 300。質問が長く、会話の履歴も入力に含まれる）の場合：20,000 ×（500 × 0.06 + 300 × 0.24）÷ 1,000,000 ≒ **$2.04／月**
+    - これは推論（Bedrock）だけの金額。ほかに Lambda・API Gateway・CloudFront・S3・CloudWatch Logs の料金がかかる（無料利用枠は引いていない）。
 - AI ツールを使った箇所と、自分で確かめた範囲：
+  - AI（Claude）を使った箇所：problem.md の手順の整理、エラー（tfvars が反映されていなかった件）の原因の推測、answer.md のどこに何を貼るかの確認、この欄の下書き。
+  - 自分で確かめた範囲：コマンドはすべて自分で実行した。plan が作成（add）のみであること、Lambda の設定、apply の結果、画面でのログインと回答、401、ログの内容は、出力を自分の目で確認した。単価は料金ページで確認した。
 - 気づき・疑問：
+  - 401 のとき Lambda のログに記録が出ないことから、認証は API Gateway の段階で行われ、Lambda まで届いていないことがわかった。
+  - `Billed Duration` と `Duration` の差（約 355ms）が `Init Duration` とほぼ同じで、コールドスタートの時間も課金されるようだ。
+  - 疑問：「こんにちは」の入力が 2 トークンだったのは、システムプロンプトが入力に含まれていないからだろうか。会話が長くなると、入力トークンはどのくらい増えるのか。
 
 ### 実装 の記録
 
